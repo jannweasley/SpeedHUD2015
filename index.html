@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFS Speedometer</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:ital,wght@0,500;0,700;1,600;1,800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+#hud{position:fixed;right:2vw;bottom:2vh;width:min(399px,94vw);font-family:'Saira Condensed','Arial Narrow',sans-serif;fill:#f2f9ff;filter:drop-shadow(0 0 1px #3a8dff88);transition:opacity .3s}
+#hud.off{opacity:.6}
+text{text-anchor:middle;font-weight:700}
+.ic{opacity:.5;font-size:12px}
+.ic.on,#hud.boot .ic{opacity:1}
+#hud>*{transition:opacity .35s}
+#hud.intro>*:not(#brand):not(#brandFx):not(defs){animation:reveal .7s ease-out 1.75s backwards}
+#hud.intro>#ticks,#hud.intro>#nums{animation-delay:1.5s!important}
+@keyframes reveal{from{opacity:0;filter:blur(5px)}}
+#brand{transform-origin:150px 133px}
+#brand{opacity:0;fill:url(#brandGrad);font-size:70px;font-style:italic;font-weight:800;letter-spacing:6px}
+#hud.intro #brand{animation:brand 2.2s cubic-bezier(.4,0,.2,1) both}
+@keyframes brand{0%{opacity:0;letter-spacing:28px;filter:blur(6px)}25%,65%{opacity:1;letter-spacing:6px;filter:blur(0);transform:scale(1)}100%{opacity:0;letter-spacing:6px;filter:blur(8px);transform:scale(1.7)}}
+#brandFx{opacity:0;fill:none;stroke:#7fd4ff}
+#brandFx *{transform-origin:150px 133px}
+#hud.intro #brandFx{transform-origin:150px 133px;animation:fx 2.2s cubic-bezier(.4,0,.2,1) both}
+#hud.intro .cw{animation:spin 1.8s cubic-bezier(.2,.7,.3,1) both}
+#hud.intro .ccw{animation:spin 1.8s cubic-bezier(.2,.7,.3,1) reverse both}
+#hud.intro .grow{animation:grow 1.8s ease both}
+#hud.intro .pulse{animation:pulse .9s ease-out 2 both}
+@keyframes fx{0%{opacity:0;transform:scale(.7)}22%,65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes spin{from{transform:rotate(-200deg)}to{transform:rotate(20deg)}}
+@keyframes grow{0%{transform:scaleX(0)}45%,100%{transform:scaleX(1)}}
+@keyframes pulse{from{transform:scale(.55);opacity:.8}to{transform:scale(1.04);opacity:0}}
+#warn{display:none}
+#warn.over{display:inline}
+#warn.over>g{animation:warn .6s ease-in-out infinite alternate}
+@keyframes warn{from{opacity:.25}to{opacity:.85}}
+</style>
+</head>
+<body>
+<svg id="hud" viewBox="-16 0 333 266">
+  <g id="ticks"></g>
+  <g id="nums" font-size="15"></g>
+  <text id="gear" x="188" y="74" font-size="28">N</text>
+  <line x1="190" y1="135" x2="190" y2="152" stroke="#ff3030" stroke-width="2"/>
+  <g id="needle" style="transform-origin:188px 104px">
+    <path d="M160 102L284 103.3V104.7L160 106Z" fill="#ff3b3b" style="filter:drop-shadow(0 0 5px #f00)"/>
+  </g>
+  <circle cx="188" cy="104" r="10" fill="#300" stroke="#ff5a5a" stroke-width="3"/>
+
+  <rect x="139" y="163" width="96" height="32" rx="4" fill="#7fd4ff"/>
+  <g id="warn">
+    <clipPath id="lcdClip"><rect x="139" y="163" width="96" height="32" rx="4"/></clipPath>
+    <g clip-path="url(#lcdClip)">
+      <rect x="139" y="163" width="96" height="32" rx="4" fill="none" stroke="#ff3b3b" stroke-width="6" stroke-opacity=".6" style="filter:blur(1.5px)"/>
+      <rect x="139" y="163" width="96" height="32" rx="4" fill="none" stroke="#ff3b3b" stroke-width="2" stroke-opacity=".5"/>
+    </g>
+  </g>
+  <text id="speed" x="187" y="189" font-size="29" style="fill:#062a66;font-variant-numeric:tabular-nums">0</text>
+  <text id="unit" x="187" y="208" font-size="12">MPH</text>
+
+  <g transform="translate(-16 0)">
+  <g id="tachTicks"></g>
+  <g id="tachNums" font-size="11"></g>
+  <line id="tach" x1="52" y1="208" x2="101" y2="208" stroke="#ff3b3b" stroke-width="3" stroke-linecap="round" style="transform-origin:60px 208px"/>
+  <circle cx="60" cy="208" r="5" fill="#ff5a5a"/>
+  <text x="60" y="246" font-size="11">RPM</text><text x="60" y="255" font-size="8">x1000</text>
+  </g>
+
+  <text id="left"  class="ic" x="116" y="240" style="font-size:18px">◀</text>
+  <text id="light" class="ic" x="153" y="239">LIGHTS</text>
+  <text id="belt"  class="ic" x="224" y="239">BELT</text>
+  <text id="right" class="ic" x="258" y="240" style="font-size:18px">▶</text>
+
+  <g id="lock" class="ic" transform="translate(188 235)" fill="currentColor" color="#cfe8ff">
+    <path id="shackle" d="M-4 -2V-5a4 4 0 0 1 8 0V-2" fill="none" stroke="currentColor" stroke-width="2"/>
+    <rect x="-6.5" y="-2" width="13" height="10" rx="2"/>
+  </g>
+
+  <g fill="none" stroke-width="7" stroke-linecap="round">
+    <path d="M97.9 167.1A110 110 0 0 1 97.9 40.9" stroke="#cfe8ff" opacity=".4"/>
+    <path id="health" d="M97.9 167.1A110 110 0 0 1 97.9 40.9" pathLength="100" stroke-dasharray="100 200" style="transition:stroke-dasharray .3s"/>
+    <path d="M278.1 167.1A110 110 0 0 0 278.1 40.9" stroke="#cfe8ff" opacity=".4"/>
+    <path id="fuel" d="M278.1 167.1A110 110 0 0 0 278.1 40.9" pathLength="100" stroke-dasharray="100 200" style="transition:stroke-dasharray .3s"/>
+  </g>
+  <text id="healthPct" x="88" y="22" font-size="15">100%</text>
+  <text x="88" y="32" font-size="8">ENGINE</text>
+  <text id="fuelPct" x="288" y="22" font-size="15">100%</text>
+  <text x="288" y="32" font-size="8" opacity=".7">FUEL</text>
+  <defs>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#7fd4ff"/><stop offset="1" stop-color="#2f6fe0"/>
+    </linearGradient>
+  </defs>
+  <g id="brandFx">
+    <circle class="pulse" cx="150" cy="133" r="124" stroke-width="1"/>
+    <circle class="cw" cx="150" cy="133" r="127" stroke-width="3" stroke-dasharray="130 70 20 50 90 40" stroke-linecap="round"/>
+    <circle class="ccw" cx="150" cy="133" r="118" stroke-width="7" stroke-dasharray="2 8" opacity=".45"/>
+    <path class="grow" d="M62 90H112L122 80H178L188 90H238" stroke-width="1.5"/>
+    <path class="grow" d="M62 178H112L122 188H178L188 178H238" stroke-width="1.5"/>
+    <path class="grow" d="M128 196H172" stroke-width="3" stroke-dasharray="8 4"/>
+    <path d="M14 112L2 133L14 154M286 112L298 133L286 154" stroke-width="2"/>
+  </g>
+  <text id="brand" x="150" y="157">HANZ</text>
+</svg>
+<script src="script.js?v=5"></script>
+</body>
+</html>
